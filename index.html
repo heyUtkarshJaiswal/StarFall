@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starfall — Orbital Defense</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#101829,#07090e 70%);color:#f5f7fb;font:14px Arial,sans-serif;min-height:100vh;user-select:none}
+nav,header,footer,.hud,.row,.bar{display:flex;align-items:center;justify-content:space-between}
+nav{padding:14px 5%;border-bottom:1px solid #232938;background:#090c12}
+strong{font:italic 1000 20px Arial;letter-spacing:2px}
+span,#score,#status{color:#baff39}
+button,kbd{border:1px solid #303949;background:#161e2b;color:white;font:bold 12px monospace;padding:10px 13px;border-radius:7px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:#baff39}
+button:active{filter:brightness(.75)}
+main{max-width:1040px;margin:auto;padding:24px 16px}
+small,footer,.bar,#status{font:11px monospace;letter-spacing:1px;color:#91a1ba}
+h1{font:italic 1000 clamp(26px,5vw,44px) Arial;letter-spacing:-2px;margin:5px 0}
+.grid{display:grid;grid-template-columns:1fr 215px;gap:18px;margin:16px 0}
+article,section,dialog{background:#0e141f;border:1px solid #283244;border-radius:13px;overflow:hidden;color:white}
+section,dialog{padding:18px;margin-bottom:14px}
+dialog{margin:auto;width:min(92%,400px)}
+dialog::backdrop{background:#000c}
+.hud,.bar{padding:14px 18px}
+.hud b{display:block;font:bold 22px monospace;margin-top:4px}
+#best{color:#ffcd71}#lives{color:#ff627d}
+.arena{position:relative}
+canvas{width:100%;display:block}
+#overlay{position:absolute;inset:0;text-align:center;background:linear-gradient(#070b1366,#070b13ee 40%,#070b13ee 65%,#070b1366);align-content:center}
+h2{font:italic 1000 clamp(33px,8vw,76px) Arial;letter-spacing:-3px;margin:10px auto}
+p,.row{color:#abb9ce;line-height:1.6;margin:15px 0}
+.play{background:#baff39;color:#101705;font:bold 15px monospace;padding:15px 30px;border:none}
+kbd{padding:5px 8px;cursor:default}
+svg{width:28px;vertical-align:middle;margin-right:7px}
+.touch{display:none;gap:8px;margin-top:10px}
+.touch button{flex:1;touch-action:none;height:54px;font-size:18px}
+.touch .play{flex:2}
+footer{border-top:1px solid #283244;padding-top:18px}
+@media(max-width:820px),(pointer:coarse){.touch{display:flex}.grid{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px}section:last-child{grid-column:1/-1}}
+@media(max-width:540px){main,section,nav,.hud,.bar{padding:10px}button,kbd{padding:7px;font-size:10px}strong,.hud b{font-size:15px}small,.bar,#status,footer{font-size:9px}.row,p{font-size:12px;margin:10px 0}.play{padding:10px 18px}}
+</style>
+<nav><strong><span>⮝</span> STARFALL</strong><div><button id="sound">♫ SOUND ON</button> <button id="help">HOW TO PLAY</button></div></nav>
+<main>
+<header><div><small><span>ARCADE / 01</span></small><h1>Orbital Defense</h1></div><div id="status">● READY</div></header>
+<div class="grid"><div>
+<article>
+<div class="hud"><small>SCORE<b id="score"></b></small><small>BEST<b id="best"></b></small><small>WAVE<b id="wave"></b></small><small>LIVES<b id="lives"></b></small></div>
+<div class="arena">
+<canvas id="game" width="800" height="600" aria-label="Starfall game"></canvas>
+<div id="overlay"><small><span id="tag">THE LAST LINE OF DEFENSE</span></small>
+<h2 id="title">STAR<span>FALL</span></h2>
+<p id="desc">Destroy the alien fleet.<br>Survive as many waves as you can.</p>
+<button class="play" id="start">▶ PLAY NOW</button></div></div>
+<div class="bar"><div id="remaining"></div><div><button id="pause">Ⅱ PAUSE</button> <button id="restart">↻ RESTART</button></div></div>
+</article>
+<div class="touch"><button aria-label="Left" data-key="ArrowLeft">◀</button><button aria-label="Right" data-key="ArrowRight">▶</button><button class="play" data-key="Space">◎ FIRE</button></div>
+</div>
+<aside><section><small>CONTROLS</small>
+<div class="row">Move <kbd>← →</kbd></div><div class="row">Shoot <kbd>SPACE</kbd></div><div class="row">Pause <kbd>P</kbd></div><div class="row">Restart <kbd>R</kbd></div><div class="row">Sound <kbd>M</kbd></div></section>
+<section id="index"><small>ALIEN INDEX</small></section>
+<section><small>FIELD NOTES</small><p><span>Use your cover.</span> Each shield block absorbs two shots. Fire through the gaps to preserve your defenses.</p></section></aside></div>
+<footer>STARFALL / ARCADE EDITION <div>V 1.0</div></footer>
+</main>
+<dialog id="guide"><strong>How to play</strong><p>Use A/D or the arrow keys to move. Hold Space to fire. On mobile, hold a direction and Fire together.</p><p>The fleet descends every second. Clear all 36 ships for a bonus and a faster wave.</p><p>Enemy shots cost one life. A collision or a breach of the bottom line ends your run immediately.</p><form method="dialog"><button class="play">GOT IT</button></form></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const ctx = $('game').getContext('2d');
+const colors = ['#ff668c','#b38aff','#57dafa','#ffcc65'];
+const paths = [
+'M2 3L14 10L20 1L26 10L38 3L33 20L25 17L20 25L15 17L7 20Z',
+'M1 19L5 6L14 8L20 1L26 8L35 6L39 19L28 14L25 24L15 24L12 14Z',
+'M0 13L9 2L16 6L20 1L24 6L31 2L40 13L30 21L24 17L20 25L16 17L10 21Z',
+'M0 20L8 7L13 10L20 1L27 10L32 7L40 20L29 16L24 24L16 24L11 16Z'
+];
+['Phantom','Specter','Striker','Drone'].forEach((name,i)=>{
+  $('index').insertAdjacentHTML('beforeend','<div class="row"><div><svg viewBox="0 0 40 26"><path fill="'+colors[i]+'" d="'+paths[i]+'"/></svg>'+name+'</div><b>'+(40-i*10)+'</b></div>');
+});
+const sprites = paths.map(d=>new Path2D(d));
+const random = (a,b)=>a+Math.random()*(b-a);
+const stars = Array.from({length:190},()=>[random(0,800),random(0,600),random(3,22)]);
+let state='ready', score=0, wave=1, lives=3, best=0, muted=false, audio, keys={}, time=0;
+let x, fleet, cover, shots, sparks, direction, descent, enemyDelay, delay, grace, banner;
+try {
+  best=Number(localStorage.starfall_web_best)||0;
+  muted=localStorage.starfall_mute==='true';
+} catch {}
+function beep(from,to,duration=.1){
+  if(muted)return;
+  try {
+    audio ??= new AudioContext();
+    const o=audio.createOscillator(), g=audio.createGain(), now=audio.currentTime;
+    o.type='triangle';
+    o.frequency.value=from;
+    o.frequency.exponentialRampToValueAtTime(to,now+duration);
+    g.gain.value=.06;
+    g.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(now+duration);
+  } catch {}
+}
+function hud(){
+  if(score>best){
+    best=score;
+    try {localStorage.starfall_web_best=best} catch {}
+  }
+  $('score').textContent=String(score).padStart(6,'0');
+  $('best').textContent=String(best).padStart(6,'0');
+  $('wave').textContent=String(wave).padStart(2,'0');
+  $('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
+  $('remaining').textContent=fleet.length+' HOSTILES REMAINING';
+  $('sound').textContent=muted?'♫ SOUND OFF':'♫ SOUND ON';
+}
+function spawn(){
+  x=400; fleet=[]; cover=[]; shots=[]; sparks=[];
+  direction=1; descent=delay=0; enemyDelay=1.2; grace=1; banner=1.5;
+  for(let j=0;j<4;j++){
+    for(let i=0;i<9;i++) fleet.push({x:98+i*74+(j%2)*18,y:62+j*54,type:j});
+    for(const center of [112,304,496,688]){
+      for(let i=0;i<10;i++){
+        if(Math.min(i,9-i)+j<2 || (j===3 && (i===4||i===5)))continue;
+        cover.push({x:center+(i-4.5)*10,y:426+j*10,hp:2});
+      }
+    }
+  }
+  hud();
+}
+function mode(next,reason='MISSION ON HOLD'){
+  state=next; keys={};
+  $('status').textContent='● '+({play:'IN COMBAT',paused:'PAUSED',over:'GAME OVER'})[state];
+  $('overlay').hidden=state==='play';
+  $('pause').textContent=state==='paused'?'▶ RESUME':'Ⅱ PAUSE';
+  if(state==='play')return;
+  $('tag').textContent=reason;
+  $('title').textContent=state==='paused'?'PAUSED':'GAME OVER';
+  $('desc').textContent='Score '+score+' · Wave '+wave+' · Best '+best;
+  $('start').textContent=state==='paused'?'▶ RESUME':'↻ PLAY AGAIN';
+  if(state==='over')beep(260,35,.75);
+}
+function start(){
+  score=0; lives=3; wave=1; spawn(); mode('play'); beep(230,1100,.35);
+}
+function pause(){
+  if(state==='play')mode('paused');
+  else if(state==='paused')mode('play');
+}
+function burst(obj,color){
+  for(let i=0;i<15;i++)sparks.push({x:obj.x,y:obj.y,vx:random(-130,130),vy:random(-130,130),life:random(.2,.65),color});
+}
+const near=(a,b,w,h)=>Math.abs(a.x-b.x)<w && Math.abs(a.y-b.y)<h;
+function update(dt){
+  const move=Number(!!(keys.ArrowRight||keys.KeyD))-Number(!!(keys.ArrowLeft||keys.KeyA));
+  x=Math.max(24,Math.min(776,x+move*350*dt));
+  const player={x,y:550};
+  delay-=dt; grace-=dt; banner-=dt;
+  if(keys.Space && delay<=0){
+    shots.push({x,y:527,v:-630}); delay=.17; beep(850,240,.085);
+  }
+  descent+=dt;
+  if(descent>=1){
+    descent-=1;
+    for(const e of fleet)e.y+=Math.min(18,9+wave);
+    beep(95,65,.07);
+  }
+  const dx=dt*(24+Math.min(85,wave*5)+(36-fleet.length)*1.4);
+  if(fleet.some(e=>Math.abs(e.x+direction*dx-400)>376))direction*=-1;
+  for(const e of fleet){
+    e.x+=direction*dx;
+    if(near(e,player,37,28))return mode('over','ALIEN COLLISION');
+    if(e.y>=575)return mode('over','DEFENSE LINE BREACHED');
+  }
+  cover=cover.filter(b=>!fleet.some(e=>near(e,b,23,17)));
+  enemyDelay-=dt;
+  if(enemyDelay<=0){
+    const front=fleet.filter(e=>!fleet.some(o=>o.y>e.y&&Math.abs(o.x-e.x)<30));
+    const e=front[Math.floor(Math.random()*front.length)];
+    shots.push({x:e.x,y:e.y+15,v:Math.min(345,160+wave*15)});
+    enemyDelay=random(.65,1.35)/Math.min(2.7,1+(wave-1)*.16);
+    beep(190,75,.12);
+  }
+  for(const s of shots){
+    s.y+=s.v*dt;
+    const tile=cover.find(b=>b.hp>0&&near(s,b,7,10));
+    if(tile){
+      tile.hp--; s.dead=true; burst(tile,'#baff39'); beep(150,80,.06); continue;
+    }
+    if(s.v<0){
+      const e=fleet.find(e=>!e.dead&&near(e,s,21,16));
+      if(e){
+        e.dead=s.dead=true; score+=(4-e.type)*10;
+        burst(e,colors[e.type]); beep(320,55,.15);
+      }
+    }else if(near(s,player,20,17)){
+      s.dead=true;
+      if(grace<=0){
+        lives--; grace=1.7; burst(player,colors[0]); beep(170,35,.32); hud();
+        if(!lives)return mode('over','YOUR SHIP WAS DESTROYED');
+      }
+    }
+  }
+  shots=shots.filter(s=>!s.dead&&s.y>-15&&s.y<620);
+  cover=cover.filter(b=>b.hp);
+  if(fleet.some(e=>e.dead)){fleet=fleet.filter(e=>!e.dead);hud()}
+  for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}
+  sparks=sparks.filter(p=>p.life>0);
+  if(!fleet.length){score+=wave*100;wave++;spawn();beep(400,1400,.45)}
+}
+const glow=ctx.createRadialGradient(590,140,0,590,140,510);
+glow.addColorStop(0,'#211e41');glow.addColorStop(1,'#080e1c');
+const ship=new Path2D('M0 -24L8 -3L23 11V16L8 10L0 15L-8 10L-23 16V11L-8 -3Z');
+const cockpit=new Path2D('M0 -19L7 8L0 5L-7 8Z');
+function rect(color,x,y,w,h){
+  ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+}
+function draw(){
+  rect(glow,0,0,800,600);
+  for(const [sx,sy,v] of stars){
+    ctx.globalAlpha=.4+.3*Math.sin(time*2+sx);
+    rect('#c1deff',sx,(sy+time*v)%600,v/13,v/13);
+  }
+  ctx.globalAlpha=1;
+  for(let i=16;i<784;i+=13)rect('#294039',i,582,5,1);
+  for(const b of cover){
+    rect(b.hp===2?'#67a931':'#36552c',b.x-4,b.y-4,9,9);
+    rect(b.hp===2?'#baff65':'#659942',b.x-4,b.y-4,9,2);
+  }
+  for(const e of fleet){
+    ctx.save();ctx.translate(e.x-20,e.y-13);
+    ctx.shadowColor=ctx.fillStyle=colors[e.type];ctx.shadowBlur=9;
+    ctx.fill(sprites[e.type]);ctx.shadowBlur=0;
+    rect('#121628',13,10,14,6);rect('#fff',18,11,4,3);
+    ctx.restore();
+  }
+  ctx.save();ctx.translate(x,550);
+  if(grace>0&&state==='play'&&Math.floor(time*12)%2)ctx.globalAlpha=.4;
+  ctx.shadowColor=ctx.fillStyle='#baff39';ctx.shadowBlur=13;
+  ctx.fill(ship);ctx.shadowBlur=0;
+  ctx.fillStyle='#f5ffe2';ctx.fill(cockpit);
+  rect('#62ddff',-3,15,6,8+Math.sin(time*35)*4);
+  ctx.restore();
+  for(const s of shots){
+    ctx.shadowColor=s.v<0?'#baff39':'#ff4f7b';ctx.shadowBlur=14;
+    rect(ctx.shadowColor,s.x-2,s.y-7,4,14);ctx.shadowBlur=0;
+    rect('#fff',s.x-1,s.y-5,2,10);
+  }
+  for(const p of sparks){
+    ctx.globalAlpha=Math.min(1,p.life*3);rect(p.color,p.x,p.y,3,3);
+  }
+  ctx.globalAlpha=1;
+  if(banner>0&&state==='play'){
+    ctx.fillStyle='#baff39';ctx.textAlign='center';ctx.font='bold 22px monospace';
+    ctx.fillText('W A V E   '+String(wave).padStart(2,'0'),400,346);
+  }
+}
+$('start').onclick=()=>state==='paused'?pause():start();
+$('restart').onclick=start;
+$('pause').onclick=pause;
+$('sound').onclick=()=>{
+  muted=!muted;hud();
+  try {localStorage.starfall_mute=muted} catch {}
+  beep(400,800);
+};
+$('help').onclick=()=>{
+  if(state==='play')pause();
+  $('guide').showModal();
+};
+window.addEventListener('keydown',e=>{
+  if($('guide').open||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
+  if(['ArrowLeft','ArrowRight','Space','Enter'].includes(e.code))e.preventDefault();
+  if(!e.repeat){
+    if(e.code==='KeyP')pause();
+    if(e.code==='KeyM')$('sound').click();
+    if(e.code==='KeyR')start();
+    if(['Enter','Space'].includes(e.code)&&['ready','over'].includes(state))start();
+    else if(e.code==='Enter'&&state==='paused')pause();
+  }
+  keys[e.code]=true;
+});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+for(const button of document.querySelectorAll('[data-key]')){
+  const key=button.dataset.key;
+  button.onpointerdown=e=>{
+    e.preventDefault();button.setPointerCapture(e.pointerId);
+    if(state==='ready'||state==='over')start();
+    keys[key]=true;
+    if(key==="Space" && state==="play" && delay<=0) update(.0001);
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>keys[key]=false;
+}
+window.addEventListener('blur',()=>{keys={};if(state==='play')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
+spawn();
+let last=performance.now();
+function frame(now){
+  let dt=Math.min(.08,(now-last)/1000);
+  last=now;
+  if(state!=='paused')time+=dt;
+  // Bound each physics step so shots cannot skip shield tiles.
+  while(dt>0&&state==='play'){
+    const step=Math.min(.008,dt);
+    update(step);dt-=step;
+  }
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>
