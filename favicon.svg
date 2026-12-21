@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>StarFall</title>
+  <rect width="64" height="64" rx="14" fill="#0b1120"/>
+  <path fill="#62ddff" d="M26 46h12l-6 13z"/>
+  <path fill="#baff39" d="M32 5 42 30 58 44v8L32 43 6 52v-8l16-14z"/>
+  <path fill="#0b1120" d="M32 22 39 39l-7-3-7 3z"/>
+</svg>
